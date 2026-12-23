@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "skillden"
-version = "0.5.2"
+version = "0.5.3"
 description = "Package manager for agent skills — discover, vet, and install skills into any coding agent"
 readme = "README.md"
 license = { text = "MIT" }

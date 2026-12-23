@@ -87,3 +87,15 @@ def test_scanner_flags_unlisted_file(tmp_path):
 )
 def test_satisfies(version, constraint, expected):
     assert satisfies(version, constraint) is expected
+
+
+def test_info_shows_manifest_fields(tmp_path, monkeypatch, capsys):
+    bundle, manifest = make_bundle(tmp_path)
+    reg = Registry(data_dir=tmp_path / "data")
+    reg.add_skill(manifest, bundle)
+    monkeypatch.setenv("SKILLDEN_DATA_DIR", str(tmp_path / "data"))
+    assert main(["info", "acme/demo"]) == 0
+    out = capsys.readouterr().out
+    assert "Description: Demo skill" in out
+    assert "Author: acme" in out
+    assert "License: MIT" in out
