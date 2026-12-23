@@ -181,6 +181,8 @@ class Registry:
             row = conn.execute(
                 """
                 SELECT v.id as id, v.skill_id as skill_id, s.name as name,
+                       s.description as description, s.author as author,
+                       s.license as license,
                        v.version as version, v.content_sha256 as content_sha256,
                        v.zip_sha256 as zip_sha256,
                        v.source_url as source_url, v.manifest_json as manifest_json,
