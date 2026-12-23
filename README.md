@@ -10,9 +10,7 @@ No other runtime dependencies are required for basic use.
 
 ## Install
 
-Install from a local checkout:
-
-    pip install .
+    pip install skillden
 
 After install the `skillden` command should be on your PATH.
 
