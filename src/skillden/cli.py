@@ -5,6 +5,7 @@ import sqlite3
 import sys
 from pathlib import Path
 
+from skillden import __version__
 from skillden.installer import IntegrityError, SecurityBlocked, extract_bundle
 from skillden.installer import install as installer_install
 from skillden.installer import uninstall as installer_uninstall
@@ -49,7 +50,7 @@ from skillden.project import (
     unpin_skill,
 )
 
-VERSION = "0.5.1"
+VERSION = __version__
 AGENT_CHOICES = ["claude-code", "cursor", "generic"]
 
 
@@ -592,7 +593,9 @@ def _cmd_uninstall(args) -> int:
 
 def build_parser():
     parser = argparse.ArgumentParser(prog="skillden")
-    parser.add_argument("--version", action="version", version="skillden 0.4.0")
+    parser.add_argument(
+        "--version", action="version", version=f"skillden {__version__}"
+    )
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_reg = sub.add_parser("registry", help="registry operations")

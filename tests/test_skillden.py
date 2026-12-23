@@ -1,0 +1,89 @@
+import json
+
+import pytest
+
+from skillden import __version__
+from skillden.cli import main
+from skillden.installer import install, uninstall
+from skillden.manifest import ManifestError, load_manifest, validate_bundle
+from skillden.registry import Registry
+from skillden.resolver import satisfies
+from skillden.scanner import scan_bundle
+
+
+def make_bundle(tmp_path, name="acme/demo", version="0.1.0", body="# Demo\n"):
+    bundle = tmp_path / "bundle"
+    bundle.mkdir(exist_ok=True)
+    (bundle / "SKILL.md").write_text(body, encoding="utf-8")
+    manifest = {
+        "name": name,
+        "version": version,
+        "author": "acme",
+        "description": "Demo skill",
+        "entry": "SKILL.md",
+        "files": ["SKILL.md", "skill.json"],
+        "license": "MIT",
+    }
+    (bundle / "skill.json").write_text(json.dumps(manifest), encoding="utf-8")
+    return bundle, manifest
+
+
+def test_version_flag_matches_package(capsys):
+    with pytest.raises(SystemExit) as exc:
+        main(["--version"])
+    assert exc.value.code == 0
+    assert capsys.readouterr().out.strip() == f"skillden {__version__}"
+
+
+def test_manifest_load_and_validate(tmp_path):
+    bundle, _ = make_bundle(tmp_path)
+    loaded = load_manifest(bundle / "skill.json")
+    assert loaded["name"] == "acme/demo"
+    assert validate_bundle(loaded, bundle)
+
+
+def test_manifest_rejects_bad_version(tmp_path):
+    bundle, _ = make_bundle(tmp_path, version="not-a-version")
+    with pytest.raises(ManifestError):
+        load_manifest(bundle / "skill.json")
+
+
+def test_registry_add_search_versions(tmp_path):
+    bundle, manifest = make_bundle(tmp_path)
+    reg = Registry(data_dir=tmp_path / "data")
+    assert reg.add_skill(manifest, bundle) == ("acme/demo", "0.1.0")
+    assert [r["name"] for r in reg.search("demo")] == ["acme/demo"]
+    assert reg.list_versions("acme/demo") == ["0.1.0"]
+
+
+def test_install_and_uninstall(tmp_path, monkeypatch):
+    bundle, manifest = make_bundle(tmp_path)
+    reg = Registry(data_dir=tmp_path / "data")
+    reg.add_skill(manifest, bundle)
+    monkeypatch.chdir(tmp_path)
+    dest = install(reg, "acme/demo", agent="generic")
+    assert (dest / "SKILL.md").is_file()
+    uninstall(reg, "acme/demo", agent="generic")
+    assert not dest.exists()
+
+
+def test_scanner_flags_unlisted_file(tmp_path):
+    bundle, manifest = make_bundle(tmp_path)
+    (bundle / "extra.py").write_text("print('hi')\n", encoding="utf-8")
+    report = scan_bundle(bundle, manifest)
+    assert any(f.rule_id == "unlisted-file" for f in report.findings)
+
+
+@pytest.mark.parametrize(
+    "version,constraint,expected",
+    [
+        ("1.2.3", "^1.0.0", True),
+        ("2.0.0", "^1.0.0", False),
+        ("1.2.9", "~1.2.0", True),
+        ("1.3.0", "~1.2.0", False),
+        ("1.2.3", ">=1.0.0,<2.0.0", True),
+        ("0.9.0", "*", True),
+    ],
+)
+def test_satisfies(version, constraint, expected):
+    assert satisfies(version, constraint) is expected
