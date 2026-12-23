@@ -1,7 +1,5 @@
 # skillden
 
-![skillden](assets/cover.png)
-
 skillden is the package manager for agent skills.
 
 ![skillden demo](assets/demo.gif)
