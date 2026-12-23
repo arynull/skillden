@@ -71,3 +71,13 @@ jobs:
           $SD unpin acme/demo | grep -q "unpinned acme/demo"
           test ! -d .skills/demo
           echo "project smoke OK"
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pytest
+      - run: PYTHONPATH=src python -m pytest tests/ -q

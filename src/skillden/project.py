@@ -4,6 +4,7 @@ import json
 import shutil
 from pathlib import Path
 
+from skillden import __version__
 from skillden.installer import IntegrityError, install
 from skillden.registry import RegistryError
 from skillden.resolver import resolve
@@ -11,7 +12,7 @@ from skillden.resolver import resolve
 PROJECT_META_DIR = ".skillden"
 PINS_FILE = "pins.json"
 PROJECT_SKILLS_DIR = ".skills"
-GENERATED_BY = "skillden 0.4.0"
+GENERATED_BY = f"skillden {__version__}"
 __all__ = [
     "GENERATED_BY",
     "PINS_FILE",

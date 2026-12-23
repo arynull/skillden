@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from skillden import __version__
+
 __all__ = ["LockfileError", "read_lock", "write_lock"]
 
 
@@ -21,7 +23,7 @@ def write_lock(path, root, constraint, pins) -> None:
         }
     data = {
         "constraint": str(constraint),
-        "generated_by": "skillden 0.3.0",
+        "generated_by": f"skillden {__version__}",
         "root": str(root),
         "skills": skills,
     }
