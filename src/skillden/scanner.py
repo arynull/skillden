@@ -237,9 +237,7 @@ def _scan_one_file(p: Path, rel: str) -> list[Finding]:
         return []
     out: list[Finding] = []
     if st.st_size > MAX_FILE_BYTES:
-        out.append(
-            Finding("low", "oversize-file", rel, None, "file over 1 MiB")
-        )
+        out.append(Finding("low", "oversize-file", rel, None, "file over 1 MiB"))
     if st.st_mode & 0o111:
         out.append(Finding("low", "executable-bit", rel, None, "executable bit set"))
     try:
