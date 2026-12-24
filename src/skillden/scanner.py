@@ -235,11 +235,11 @@ def _scan_one_file(p: Path, rel: str) -> list[Finding]:
         st = p.stat()
     except OSError:
         return []
-    if st.st_size > MAX_FILE_BYTES:
-        return [
-            Finding("low", "oversize-skipped", rel, None, "file over 1 MiB skipped")
-        ]
     out: list[Finding] = []
+    if st.st_size > MAX_FILE_BYTES:
+        out.append(
+            Finding("low", "oversize-file", rel, None, "file over 1 MiB")
+        )
     if st.st_mode & 0o111:
         out.append(Finding("low", "executable-bit", rel, None, "executable bit set"))
     try:
@@ -247,8 +247,7 @@ def _scan_one_file(p: Path, rel: str) -> list[Finding]:
     except OSError:
         return out
     if b"\x00" in data[:4096]:
-        out.append(Finding("low", "binary-skipped", rel, None, "binary file skipped"))
-        return out
+        out.append(Finding("low", "binary-file", rel, None, "binary file"))
     text = data.decode("utf-8", errors="replace")
     lines = text.splitlines()
     for rule in RULES:
