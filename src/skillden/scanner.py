@@ -246,20 +246,38 @@ def _scan_one_file(p: Path, rel: str) -> list[Finding]:
         return out
     if b"\x00" in data[:4096]:
         out.append(Finding("low", "binary-file", rel, None, "binary file"))
-    text = data.decode("utf-8", errors="replace")
-    lines = text.splitlines()
-    for rule in RULES:
-        pat = rule["pattern"]
-        also = rule.get("also")
+    texts = [data.decode("utf-8", errors="replace")]
+    if data.startswith((b"\xff\xfe\x00\x00", b"\x00\x00\xfe\xff")):
+        texts.append(data.decode("utf-32", errors="replace"))
+    elif data.startswith((b"\xff\xfe", b"\xfe\xff")):
+        texts.append(data.decode("utf-16", errors="replace"))
+    elif b"\x00" in data[:4096]:
+        texts.append(data.decode("utf-16-le", errors="replace"))
+        texts.append(data.decode("utf-16-be", errors="replace"))
+        texts.append(data.decode("utf-32-le", errors="replace"))
+        texts.append(data.decode("utf-32-be", errors="replace"))
+    seen_rules: set[str] = set()
+    for text in texts:
+        lines = text.splitlines()
+        for rule in RULES:
+            if rule["id"] in seen_rules:
+                continue
+            pat = rule["pattern"]
+            also = rule.get("also")
+            for idx, line in enumerate(lines, start=1):
+                if pat.search(line) and (also is None or also.search(line)):
+                    out.append(
+                        Finding(rule["severity"], rule["id"], rel, idx, rule["message"])
+                    )
+                    seen_rules.add(rule["id"])
+                    break
         for idx, line in enumerate(lines, start=1):
-            if pat.search(line) and (also is None or also.search(line)):
-                out.append(
-                    Finding(rule["severity"], rule["id"], rel, idx, rule["message"])
+            if len(line) > MAX_LINE_LEN:
+                finding = Finding(
+                    "medium", "longline", rel, idx, "line over 5000 chars"
                 )
-                break
-    for idx, line in enumerate(lines, start=1):
-        if len(line) > MAX_LINE_LEN:
-            out.append(Finding("medium", "longline", rel, idx, "line over 5000 chars"))
+                if finding not in out:
+                    out.append(finding)
     return out
 
 
