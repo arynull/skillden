@@ -34,6 +34,18 @@ _OPTIONAL_FIELDS = ("agents", "requires")
 _ALLOWED_FIELDS = frozenset(_REQUIRED_FIELDS + _OPTIONAL_FIELDS)
 
 
+def _normalize_rel(item: str) -> str:
+    p = Path(item)
+    if p.is_absolute():
+        raise ManifestError(f"Absolute path not allowed: {item}")
+    if ".." in p.parts:
+        raise ManifestError(f"Path escapes bundle: {item}")
+    normalized = p.as_posix()
+    if normalized in ("", "."):
+        raise ManifestError(f"Invalid file entry: {item!r}")
+    return normalized
+
+
 def load_manifest(path: str | Path) -> dict[str, Any]:
     """Load and strictly validate a manifest file.
 
@@ -111,6 +123,10 @@ def load_manifest(path: str | Path) -> dict[str, Any]:
             raise ManifestError(
                 "Invalid 'files': each entry must be a non-empty string"
             )
+    files = [_normalize_rel(item) for item in files]
+    entry = _normalize_rel(entry)
+    data["files"] = files
+    data["entry"] = entry
     if len(set(files)) != len(files):
         raise ManifestError("Invalid 'files': entries must be unique")
 
@@ -189,23 +205,21 @@ def validate_bundle(manifest: dict[str, Any], bundle_dir: str | Path) -> bool:
         raise ManifestError("Invalid 'files': must be a non-empty list")
     if not isinstance(entry, str) or not entry:
         raise ManifestError("Invalid 'entry': must be a non-empty string")
+    for item in files:
+        if not isinstance(item, str) or not item:
+            raise ManifestError(f"Invalid file entry: {item!r}")
+    files = [_normalize_rel(item) for item in files]
+    entry = _normalize_rel(entry)
+    if len(set(files)) != len(files):
+        raise ManifestError("Invalid 'files': entries must be unique")
     if entry not in files:
         raise ManifestError("Invalid 'entry': must be listed in 'files'")
+    manifest["files"] = files
+    manifest["entry"] = entry
 
     bundle_resolved = bundle_path.resolve()
 
     for item in files:
-        if not isinstance(item, str) or not item:
-            raise ManifestError(f"Invalid file entry: {item!r}")
-
-        p = Path(item)
-
-        if p.is_absolute():
-            raise ManifestError(f"Absolute path not allowed: {item}")
-
-        if ".." in p.parts:
-            raise ManifestError(f"Path escapes bundle: {item}")
-
         full = bundle_path / item
 
         # Missing (including broken symlinks).
@@ -222,7 +236,7 @@ def validate_bundle(manifest: dict[str, Any], bundle_dir: str | Path) -> bool:
         except ValueError:
             raise ManifestError(f"Symlink escapes bundle: {item}") from None
 
-        if not resolved.exists():
+        if not resolved.is_file():
             raise ManifestError(f"Missing file: {item}")
 
     return True
