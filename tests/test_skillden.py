@@ -134,3 +134,27 @@ def test_info_shows_manifest_fields(tmp_path, monkeypatch, capsys):
     assert "Description: Demo skill" in out
     assert "Author: acme" in out
     assert "License: MIT" in out
+
+
+def test_dot_slash_paths_install(tmp_path):
+    bundle, manifest = make_bundle(tmp_path)
+    manifest["entry"] = "./SKILL.md"
+    manifest["files"] = ["./SKILL.md", "./skill.json"]
+    (bundle / "skill.json").write_text(json.dumps(manifest), encoding="utf-8")
+    loaded = load_manifest(bundle / "skill.json")
+    assert loaded["entry"] == "SKILL.md"
+    assert loaded["files"] == ["SKILL.md", "skill.json"]
+    reg = Registry(data_dir=tmp_path / "data")
+    reg.add_skill(manifest, bundle)
+    dest = install(reg, "acme/demo", agent="generic", dest_root=tmp_path)
+    assert (dest / "SKILL.md").is_file()
+
+
+def test_normalized_duplicate_files_rejected(tmp_path):
+    bundle, manifest = make_bundle(tmp_path)
+    manifest["files"] = ["SKILL.md", "./SKILL.md", "skill.json"]
+    (bundle / "skill.json").write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(ManifestError):
+        load_manifest(bundle / "skill.json")
+    with pytest.raises(ManifestError):
+        validate_bundle(manifest, bundle)
