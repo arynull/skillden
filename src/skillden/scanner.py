@@ -228,14 +228,21 @@ RULES: list[_Rule] = [
 _RANK = {"high": 0, "medium": 1, "low": 2}
 
 
-def _scan_one_file(p: Path, rel: str) -> list[Finding]:
+def _scan_one_file(p: Path, rel: str, base: Path | None = None) -> list[Finding]:
+    out: list[Finding] = []
     if p.is_symlink():
-        return [Finding("low", "symlink-skipped", rel, None, "symlink skipped")]
+        out.append(Finding("low", "symlink-skipped", rel, None, "symlink skipped"))
+        try:
+            resolved = p.resolve()
+            inside = base is not None and resolved.is_relative_to(base.resolve())
+        except OSError:
+            return out
+        if not inside or not resolved.is_file():
+            return out
     try:
         st = p.stat()
     except OSError:
-        return []
-    out: list[Finding] = []
+        return out
     if st.st_size > MAX_FILE_BYTES:
         out.append(Finding("low", "oversize-file", rel, None, "file over 1 MiB"))
     if st.st_mode & 0o111:
@@ -295,12 +302,10 @@ def scan_bundle(bundle_dir, manifest) -> ScanReport:
     findings: list[Finding] = []
     for item in names:
         rel = Path(item).as_posix()
-        findings.extend(_scan_one_file(base / item, rel))
+        findings.extend(_scan_one_file(base / item, rel, base))
     if base.is_dir():
         for p in base.rglob("*"):
-            if p.is_symlink():
-                continue
-            if not p.is_file():
+            if not p.is_symlink() and not p.is_file():
                 continue
             try:
                 rel = p.relative_to(base).as_posix()
