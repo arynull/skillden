@@ -1,4 +1,5 @@
 import re
+from bisect import bisect_right
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import NotRequired, TypedDict
@@ -278,6 +279,22 @@ def _scan_one_file(p: Path, rel: str, base: Path | None = None) -> list[Finding]
                     )
                     seen_rules.add(rule["id"])
                     break
+        flat = " ".join(lines)
+        starts = []
+        offset = 0
+        for line in lines:
+            starts.append(offset)
+            offset += len(line) + 1
+        for rule in RULES:
+            if rule["id"] in seen_rules or rule.get("also") is not None:
+                continue
+            match = rule["pattern"].search(flat)
+            if match:
+                line_no = bisect_right(starts, match.start())
+                out.append(
+                    Finding(rule["severity"], rule["id"], rel, line_no, rule["message"])
+                )
+                seen_rules.add(rule["id"])
         for idx, line in enumerate(lines, start=1):
             if len(line) > MAX_LINE_LEN:
                 finding = Finding(
