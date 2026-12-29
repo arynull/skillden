@@ -1,4 +1,5 @@
 import re
+import unicodedata
 from bisect import bisect_right
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -229,6 +230,16 @@ RULES: list[_Rule] = [
 _RANK = {"high": 0, "medium": 1, "low": 2}
 
 
+def _strip_invisible(text: str) -> str:
+    return "".join(
+        ch
+        for ch in text
+        if unicodedata.category(ch) != "Cf"
+        and not "\ufe00" <= ch <= "\ufe0f"
+        and not "\U000e0100" <= ch <= "\U000e01ef"
+    )
+
+
 def _scan_one_file(p: Path, rel: str, base: Path | None = None) -> list[Finding]:
     out: list[Finding] = []
     if p.is_symlink():
@@ -266,7 +277,7 @@ def _scan_one_file(p: Path, rel: str, base: Path | None = None) -> list[Finding]
         texts.append(data.decode("utf-32-be", errors="replace"))
     seen_rules: set[str] = set()
     for text in texts:
-        lines = text.splitlines()
+        lines = _strip_invisible(text).splitlines()
         for rule in RULES:
             if rule["id"] in seen_rules:
                 continue
@@ -295,7 +306,7 @@ def _scan_one_file(p: Path, rel: str, base: Path | None = None) -> list[Finding]
                     Finding(rule["severity"], rule["id"], rel, line_no, rule["message"])
                 )
                 seen_rules.add(rule["id"])
-        for idx, line in enumerate(lines, start=1):
+        for idx, line in enumerate(text.splitlines(), start=1):
             if len(line) > MAX_LINE_LEN:
                 finding = Finding(
                     "medium", "longline", rel, idx, "line over 5000 chars"
