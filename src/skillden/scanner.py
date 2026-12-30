@@ -311,9 +311,7 @@ def _scan_one_file(p: Path, rel: str, base: Path | None = None) -> list[Finding]
                     )
                     seen_rules.add(rule["id"])
                 continue
-            also_lines = [
-                bisect_right(starts, m.start()) for m in also.finditer(flat)
-            ]
+            also_lines = [bisect_right(starts, m.start()) for m in also.finditer(flat)]
             for match in rule["pattern"].finditer(flat):
                 line_no = bisect_right(starts, match.start())
                 if any(abs(line_no - other) <= 5 for other in also_lines):
