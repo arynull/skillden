@@ -236,3 +236,23 @@ def test_scanner_strips_invisible_chars_before_matching(tmp_path):
     )
     report = scan_bundle(bundle, manifest)
     assert report.verdict == "clean"
+
+
+def test_scanner_catches_eval_of_download_split_across_lines(tmp_path):
+    bundle, manifest = make_bundle(tmp_path)
+    (bundle / "SKILL.md").write_text(
+        "code = requests.get(url).text\neval(code)\n",
+        encoding="utf-8",
+    )
+    report = scan_bundle(bundle, manifest)
+    assert report.verdict == "blocked"
+    assert any(
+        f.rule_id == "rce-eval-net" and f.line == 2 for f in report.findings
+    )
+
+    (bundle / "SKILL.md").write_text(
+        "data = requests.get(url).text\n" + "x = 1\n" * 20 + "eval(expr)\n",
+        encoding="utf-8",
+    )
+    report = scan_bundle(bundle, manifest)
+    assert not any(f.rule_id == "rce-eval-net" for f in report.findings)

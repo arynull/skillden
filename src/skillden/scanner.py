@@ -297,15 +297,33 @@ def _scan_one_file(p: Path, rel: str, base: Path | None = None) -> list[Finding]
             starts.append(offset)
             offset += len(line) + 1
         for rule in RULES:
-            if rule["id"] in seen_rules or rule.get("also") is not None:
+            if rule["id"] in seen_rules:
                 continue
-            match = rule["pattern"].search(flat)
-            if match:
+            also = rule.get("also")
+            if also is None:
+                match = rule["pattern"].search(flat)
+                if match:
+                    line_no = bisect_right(starts, match.start())
+                    out.append(
+                        Finding(
+                            rule["severity"], rule["id"], rel, line_no, rule["message"]
+                        )
+                    )
+                    seen_rules.add(rule["id"])
+                continue
+            also_lines = [
+                bisect_right(starts, m.start()) for m in also.finditer(flat)
+            ]
+            for match in rule["pattern"].finditer(flat):
                 line_no = bisect_right(starts, match.start())
-                out.append(
-                    Finding(rule["severity"], rule["id"], rel, line_no, rule["message"])
-                )
-                seen_rules.add(rule["id"])
+                if any(abs(line_no - other) <= 5 for other in also_lines):
+                    out.append(
+                        Finding(
+                            rule["severity"], rule["id"], rel, line_no, rule["message"]
+                        )
+                    )
+                    seen_rules.add(rule["id"])
+                    break
         for idx, line in enumerate(text.splitlines(), start=1):
             if len(line) > MAX_LINE_LEN:
                 finding = Finding(
