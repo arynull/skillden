@@ -233,7 +233,7 @@ _RANK = {"high": 0, "medium": 1, "low": 2}
 def _strip_invisible(text: str) -> str:
     return "".join(
         ch
-        for ch in text
+        for ch in unicodedata.normalize("NFKC", text)
         if unicodedata.category(ch) != "Cf"
         and not "\ufe00" <= ch <= "\ufe0f"
         and not "\U000e0100" <= ch <= "\U000e01ef"
