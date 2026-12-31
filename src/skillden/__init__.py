@@ -1,5 +1,5 @@
 """Package manager for agent skills."""
 
-__version__ = "0.5.10"
+__version__ = "0.5.11"
 
 __all__ = ["__version__"]
