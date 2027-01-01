@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from .manifest import validate_bundle
+from .resolver import VersionError, parse_version
 
 
 class RegistryError(Exception):
@@ -215,7 +216,14 @@ class Registry:
                 """,
                 (name,),
             ).fetchall()
-            return [r["version"] for r in rows]
+
+        def key(version: str):
+            try:
+                return (1, parse_version(version))
+            except VersionError:
+                return (0, (0, 0, 0))
+
+        return sorted((r["version"] for r in rows), key=key)
 
     def record_install(self, name, version, agent, dest_path):
         now = self._now_iso()

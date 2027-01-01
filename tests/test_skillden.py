@@ -67,6 +67,17 @@ def test_install_and_uninstall(tmp_path, monkeypatch):
     assert not dest.exists()
 
 
+def test_latest_version_is_highest_not_last_registered(tmp_path):
+    bundle, manifest = make_bundle(tmp_path, version="2.0.0", body="# v2\n")
+    reg = Registry(data_dir=tmp_path / "data")
+    reg.add_skill(manifest, bundle)
+    bundle, manifest = make_bundle(tmp_path, version="1.0.1", body="# backport\n")
+    reg.add_skill(manifest, bundle)
+    assert reg.list_versions("acme/demo") == ["1.0.1", "2.0.0"]
+    dest = install(reg, "acme/demo", agent="generic", dest_root=tmp_path)
+    assert (dest / "SKILL.md").read_text(encoding="utf-8") == "# v2\n"
+
+
 def test_scanner_flags_unlisted_file(tmp_path):
     bundle, manifest = make_bundle(tmp_path)
     (bundle / "extra.py").write_text("print('hi')\n", encoding="utf-8")
